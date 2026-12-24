@@ -45,7 +45,7 @@ jobs:
         shell: powershell
 
       - name: Публикация сайта (web publish)
-        run: msbuild "PartsUnlimited-aspnet45\src\PartsUnlimitedWebsite\PartsUnlimitedWebsite.csproj" /p:Configuration=%Configuration% /p:DeployOnBuild=true /p:WebPublishMethod=FileSystem /p:PublishUrl="%GITHUB_WORKSPACE%\publish\web" /p:FrameworkPathOverride="%FrameworkPathOverride%"
+        run: msbuild "PartsUnlimited-aspnet45\src\PartsUnlimitedWebsite\PartsUnlimitedWebsite.csproj" /p:Configuration=%Configuration% /p:Platform=AnyCPU /p:DeployOnBuild=true /p:WebPublishMethod=FileSystem /p:PublishUrl="%GITHUB_WORKSPACE%\publish\web" /p:FrameworkPathOverride="%FrameworkPathOverride%"
         shell: cmd
 
       - name: Публикация артефакта (drop)
