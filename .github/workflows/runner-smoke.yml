@@ -1,0 +1,30 @@
+name: Проверка самостоятельного раннера
+
+on:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    # Задание направляется агенту по возможностям (меткам): self-hosted + pul-builder
+    runs-on: [self-hosted, pul-builder]
+    steps:
+      - name: Приветствие (задание принято)
+        run: echo "Задание принято раннером %RUNNER_NAME%"
+        shell: cmd
+
+      - name: Системные возможности раннера
+        shell: powershell
+        run: |
+          "Имя раннера: $env:RUNNER_NAME"
+          "Рабочий каталог: $env:RUNNER_WORKSPACE"
+          "Корень агента: $env:AGENT_ROOT (RUNNER_ROOT: $env:RUNNER_ROOT)"
+          "Версия PowerShell: $($PSVersionTable.PSVersion)"
+          "Версия .NET (CLR): $($PSVersionTable.CLRVersion)"
+          if (Get-Command dotnet -ErrorAction SilentlyContinue) { "Установленные dotnet SDK:"; dotnet --list-sdks } else { "dotnet SDK не найден в PATH" }
+          ""
+          "Системные переменные раннера (аналог системных возможностей):"
+          Get-ChildItem env: | Where-Object { $_.Name -like 'RUNNER*' -or $_.Name -like 'Image*' -or $_.Name -like 'AGENT*' } | ForEach-Object { "  $($_.Name) = $($_.Value)" }
+
+      - name: Направление по пользовательским возможностям
+        run: echo Задание направлено по меткам runs-on self-hosted, pul-builder (пользовательские возможности агента из задачи 4)
+        shell: cmd
