@@ -76,6 +76,7 @@ jobs:
           name: drop
 
       # Аналог задачи «Развертывание службы приложений Azure»
+      # (ASCII-вывод: PowerShell 5.1 самостоятельного раннера читает скрипт в ANSI)
       - name: Развертывание на стенд (аналог App Service)
         run: |
           $stand = Join-Path $env:StandRoot 'www'
@@ -83,8 +84,8 @@ jobs:
           Remove-Item "$stand\*" -Recurse -Force -ErrorAction SilentlyContinue
           Expand-Archive -Path drop\drop.zip -DestinationPath $stand -Force
           "commit: $env:GITHUB_SHA" | Set-Content (Join-Path $env:StandRoot 'version.txt')
-          "run: $env:GITHUB_RUN_NUMBER  время: $(Get-Date -Format s)" | Add-Content (Join-Path $env:StandRoot 'version.txt')
-          "Развернут коммит $($env:GITHUB_SHA.Substring(0,7)), прогон $($env:GITHUB_RUN_NUMBER)"
-          "Содержимое стенда (первые файлы):"
+          "run: $env:GITHUB_RUN_NUMBER  time: $(Get-Date -Format s)" | Add-Content (Join-Path $env:StandRoot 'version.txt')
+          "Deployed commit $($env:GITHUB_SHA.Substring(0,7)), run $($env:GITHUB_RUN_NUMBER)"
+          "Stand contents (first files):"
           Get-ChildItem $stand | Select-Object -First 10 -ExpandProperty Name
         shell: powershell
