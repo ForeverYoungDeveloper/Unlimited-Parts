@@ -1,0 +1,32 @@
+name: Product Backlog Item (Мой Scrum)
+description: Элемент бэклога продукта с полем Ticket ID из унаследованного процесса «Мой Scrum» (ЛБ 2.2)
+labels:
+  - product-backlog-item
+  - area: PUL-Web
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: Пользовательская история
+      description: Как <роль>, я хочу <действие>, чтобы <ценность>
+      placeholder: Как клиент, я хочу ...
+    validations:
+      required: true
+  - type: input
+    id: ticket-id
+    attributes:
+      label: "Ticket ID (группа: PartsUnlimitedGroup)"
+      description: Внешний идентификатор тикета Parts Unlimited
+      placeholder: PUL-2027-0000
+    validations:
+      required: false
+  - type: dropdown
+    id: lane
+    attributes:
+      label: Дорожка (класс обслуживания)
+      options:
+        - Обычная
+        - Ускоренная
+      default: 0
+    validations:
+      required: false
