@@ -1,0 +1,90 @@
+name: CI/CD как код (сборка и доставка)
+
+# Конвейер как код: определение в репозитории (аналог azure-pipelines.yml).
+# Триггеры: непрерывная интеграция по push + ручной запуск
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  Solution: PartsUnlimited-aspnet45/PartsUnlimited.sln
+  Configuration: Release
+  Platform: Any CPU
+  FrameworkPathOverride: C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8
+  StandRoot: C:\deploy\partsunlimited
+
+jobs:
+  build:
+    # Аналог пула «Hosted VS2017» (demands msbuild/visualstudio/vstest):
+    # облачная машина с Visual Studio и msbuild
+    name: Стадия Build (сборка и тесты)
+    runs-on: windows-latest
+    steps:
+      - name: Получить исходный код
+        uses: actions/checkout@v4
+
+      - name: Настройка MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Настройка NuGet
+        uses: NuGet/setup-nuget@v2
+
+      - name: Восстановление пакетов NuGet
+        run: nuget restore "%Solution%"
+        shell: cmd
+
+      - name: Сборка решения
+        run: msbuild "%Solution%" /p:Configuration=%Configuration% /p:Platform="%Platform%" /m /p:FrameworkPathOverride="%FrameworkPathOverride%"
+        shell: cmd
+
+      - name: Тесты (vstest)
+        run: |
+          $vstest = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find Common7\IDE\Extensions\TestPlatform\vstest.console.exe
+          & $vstest "PartsUnlimited-aspnet45\test\PartsUnlimited.UnitTests\bin\$env:Configuration\PartsUnlimited.UnitTests.dll" /logger:trx "/TestCaseFilter:FullyQualifiedName!~AzureML"
+        shell: powershell
+
+      - name: Публикация сайта (web publish)
+        run: msbuild "PartsUnlimited-aspnet45\src\PartsUnlimitedWebsite\PartsUnlimitedWebsite.csproj" /t:WebPublish /p:Configuration=%Configuration% /p:Platform=AnyCPU /p:WebPublishMethod=FileSystem /p:PublishUrl="%GITHUB_WORKSPACE%\publish\web" /p:FrameworkPathOverride="%FrameworkPathOverride%"
+        shell: cmd
+
+      - name: Упаковка артефакта (drop)
+        run: Compress-Archive -Path publish\web\* -DestinationPath drop.zip
+        shell: powershell
+
+      # Аналог задачи «Опубликовать артефакты сборки» с алиасом drop
+      - name: Опубликовать артефакт сборки (drop)
+        uses: actions/upload-artifact@v4
+        with:
+          name: drop
+          path: drop.zip
+          retention-days: 10
+
+  deploy:
+    # Аналог стадии Deploy: развертывание на сервер приложений.
+    # Вместо Azure App Service - собственный стенд на самостоятельном
+    # раннере из ЛБ 4.0 (направление по меткам = demands)
+    name: Стадия Deploy (доставка на стенд)
+    needs: build
+    runs-on: [self-hosted, pul-builder]
+    environment: production
+    steps:
+      # Аналог задачи «Загрузить артефакты сборки» (artifactName: drop)
+      - name: Загрузить артефакт сборки (drop)
+        uses: actions/download-artifact@v4
+        with:
+          name: drop
+
+      # Аналог задачи «Развертывание службы приложений Azure»
+      - name: Развертывание на стенд (аналог App Service)
+        run: |
+          $stand = Join-Path $env:StandRoot 'www'
+          New-Item -ItemType Directory -Force -Path $stand | Out-Null
+          Remove-Item "$stand\*" -Recurse -Force -ErrorAction SilentlyContinue
+          Expand-Archive -Path drop\drop.zip -DestinationPath $stand -Force
+          "commit: $env:GITHUB_SHA" | Set-Content (Join-Path $env:StandRoot 'version.txt')
+          "run: $env:GITHUB_RUN_NUMBER  время: $(Get-Date -Format s)" | Add-Content (Join-Path $env:StandRoot 'version.txt')
+          "Развернут коммит $($env:GITHUB_SHA.Substring(0,7)), прогон $($env:GITHUB_RUN_NUMBER)"
+          "Содержимое стенда (первые файлы):"
+          Get-ChildItem $stand | Select-Object -First 10 -ExpandProperty Name
+        shell: powershell
