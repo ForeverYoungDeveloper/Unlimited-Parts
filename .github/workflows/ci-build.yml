@@ -1,0 +1,55 @@
+name: Непрерывная интеграция (сборка сайта)
+
+# Аналог вкладки «Триггеры»: флажок «Включить непрерывную интеграцию» = push;
+# workflow_dispatch = «Сохранить и поставить в очередь» вручную
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Аналог вкладки «Переменные» (Variables)
+env:
+  Solution: PartsUnlimited-aspnet45/PartsUnlimited.sln
+  Configuration: Release
+  Platform: Any CPU
+  FrameworkPathOverride: C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8
+
+jobs:
+  build:
+    name: Сборка ASP.NET (аналог шаблона ASP.NET классического редактора)
+    runs-on: windows-latest
+    steps:
+      - name: Получить исходный код (Get sources)
+        uses: actions/checkout@v4
+
+      - name: Настройка MSBuild (Visual Studio Build Tools)
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Настройка NuGet
+        uses: NuGet/setup-nuget@v2
+
+      - name: Восстановление пакетов NuGet (NuGet restore)
+        run: nuget restore "%Solution%"
+        shell: cmd
+
+      - name: Сборка решения (Visual Studio build)
+        run: msbuild "%Solution%" /p:Configuration=%Configuration% /p:Platform="%Platform%" /m /p:FrameworkPathOverride="%FrameworkPathOverride%"
+        shell: cmd
+
+      - name: Тесты (PartsUnlimited.UnitTests, vstest)
+        run: |
+          $vstest = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find Common7\IDE\Extensions\TestPlatform\vstest.console.exe
+          & $vstest "PartsUnlimited-aspnet45\test\PartsUnlimited.UnitTests\bin\$env:Configuration\PartsUnlimited.UnitTests.dll" /logger:trx
+        shell: powershell
+
+      - name: Публикация сайта (web publish)
+        run: msbuild "PartsUnlimited-aspnet45\src\PartsUnlimitedWebsite\PartsUnlimitedWebsite.csproj" /p:Configuration=%Configuration% /p:DeployOnBuild=true /p:WebPublishMethod=FileSystem /p:PublishUrl="%GITHUB_WORKSPACE%\publish\web" /p:FrameworkPathOverride="%FrameworkPathOverride%"
+        shell: cmd
+
+      - name: Публикация артефакта (drop)
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-drop
+          path: publish/web
+          # Аналог вкладки «Хранение» (Retention): хранить артефакт 10 дней
+          retention-days: 10
